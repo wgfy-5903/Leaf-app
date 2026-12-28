@@ -18,7 +18,7 @@ platforms/android/.idea/
 *.iml
 local.properties
 
-# 构建产物（APK / MSIX 走 Release 单独发，不进仓库）
+# 构建产物：默认排除，但 releases/ 目录放行（交付物随仓库共享给所有 agent）
 *.apk
 *.msix
 *.msixbundle
@@ -29,6 +29,8 @@ local.properties
 dist/
 build/
 out/
+!releases/
+!releases/**
 
 # 临时工作目录
 .tmp-work/
