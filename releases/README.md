@@ -2,6 +2,16 @@
 
 > 构建产物随仓库一并提供，电脑上所有 agent / 设备可直接取用。均为 **demo 版**，离线可用、零 AI、零外部服务依赖。
 
+## 版本矩阵（三线独立发版）
+
+| 产品线 | 版本 | git tag | 对应产物 |
+|---|---|---|---|
+| **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.3` | `V103` | `index.html` / `manifest.webmanifest` |
+| **Desktop**（Windows exe + MSIX） | `1.0.1`（MSIX `1.0.1.0`） | `desktop-v1.0.1` | `LeafDesktop-portable/`、`Leaf-app.msix` |
+| **Mobile**（Android APK） | `1.0.1`（versionCode 2） | `mobile-v1.0.1` | `Leaf-demo-debug.apk` |
+
+三线版本号各自独立递增，不互相绑定；HTMLCore 随 Web 仓发布，Desktop / Mobile 随本仓产物发布。
+
 | 文件 | 平台 | 大小 | 安装方式 |
 |---|---|---|---|
 | `Leaf-demo-debug.apk` | Android 8+ | 5.4MB | 传手机直接安装（debug 签名），包名 `com.wgfuying.leaf` |
