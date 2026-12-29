@@ -7,14 +7,14 @@
 | 产品线 | 版本 | git tag | 对应产物 |
 |---|---|---|---|
 | **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.17` | `V1017` | `index.html` / `manifest.webmanifest` |
-| **Desktop**（Windows exe + MSIX） | `1.0.19`（MSIX `1.0.19.0`） | `desktop-v1.0.19` | `Leaf-app.msix`、`launcher.exe`、`Portable.zip`、`LeafDesktop-portable/` |
-| **Mobile**（Android APK） | `1.0.13`（versionCode 14） | `mobile-v1.0.13` | `Leaf-app.apk` |
+| **Desktop**（Windows exe + MSIX） | `1.0.20`（MSIX `1.0.20.0`） | `desktop-v1.0.20` | `Leaf-app.msix`、`launcher.exe`、`Portable.zip`、`LeafDesktop-portable/` |
+| **Mobile**（Android APK） | `1.0.14`（versionCode 15） | `mobile-v1.0.14` | `Leaf-app.apk` |
 
 三线版本号各自独立递增，无需对齐；HTMLCore 随 Web 仓发布，Desktop / Mobile 随本仓产物发布，本地应用可把若干 debug 合并成一个新版本号。
 
 | 文件 | 平台 | 大小 | 安装方式 |
 |---|---|---|---|
-| `Leaf-app.apk` | Android 8+ | 9.5MB | 传手机直接安装（当前为 debug 签名，包名正式定为 Leaf-app.apk），包名 `com.wgfuying.leaf`，versionName 1.0.13 / versionCode 14 |
+| `Leaf-app.apk` | Android 8+ | 9.5MB | 传手机直接安装（当前为 debug 签名，包名正式定为 Leaf-app.apk），包名 `com.wgfuying.leaf`，versionName 1.0.14 / versionCode 15 |
 | `Leaf-app.msix` | Windows 10/11 | 11.76MB | **已签名**（CN=5903，签名链验证通过），本机双击即可安装；默认 1440×900 并记忆窗口尺寸；支持小/中/宽/大磁贴与动态磁贴每日回顾；设置内「检查更新」可手动应用内升级；换机需先在管理员 PowerShell 导入 `Leaf-app-signing.cer` 到 `LocalMachine\TrustedPeople` |
 | `launcher.exe` | Windows 10/11 | 11.6MB | **图形化安装程序**（单文件，内嵌完整应用载荷）：双击后可选安装路径、勾选是否添加到 PATH、是否创建桌面/开始菜单快捷方式（含卸载入口），安装完可立即启动；需 .NET 10 Desktop Runtime + WebView2 Runtime |
 | `Portable.zip` | Windows 10/11 | 11.5MB | 免安装便携包，解压后双击 `LeafDesktop.exe` 即跑；内容与 `launcher.exe` 内嵌载荷一致 |
