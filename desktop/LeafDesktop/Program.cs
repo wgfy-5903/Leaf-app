@@ -217,6 +217,8 @@ internal sealed class MainForm : Form
             }
 
             var temp = Path.Combine(Path.GetTempPath(), "Leaf-app-" + latest + ".msix");
+            // API 请求 10s 快速失败；安装包下载放宽到 180s，兼容慢速网络
+            http.Timeout = TimeSpan.FromSeconds(180);
             using (var resp = await http.GetAsync(url))
             {
                 resp.EnsureSuccessStatusCode();
