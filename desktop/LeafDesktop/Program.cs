@@ -71,6 +71,9 @@ internal sealed class MainForm : Form
             {
                 using var doc = JsonDocument.Parse(cfg);
                 var r = doc.RootElement;
+                // 默认尺寸代次：旧版（无此字段）记录的 1280×800 不再套用，避免升级后窗口仍显小
+                int defaultsVersion = r.TryGetProperty("defaultsVersion", out var dv) ? dv.GetInt32() : 1;
+                if (defaultsVersion < 2) throw new FormatException("outdated defaults");
                 int w = r.GetProperty("width").GetInt32();
                 int h = r.GetProperty("height").GetInt32();
                 int x = r.GetProperty("x").GetInt32();
@@ -106,7 +109,7 @@ internal sealed class MainForm : Form
         {
             var rect = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
             Directory.CreateDirectory(RoamingDir);
-            var state = new { width = rect.Width, height = rect.Height, x = rect.X, y = rect.Y,
+            var state = new { defaultsVersion = 2, width = rect.Width, height = rect.Height, x = rect.X, y = rect.Y,
                               maximized = WindowState == FormWindowState.Maximized };
             File.WriteAllText(WindowStateFile, JsonSerializer.Serialize(state));
         }
@@ -227,8 +230,9 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex)
         {
+            var reason = ex.Message.Contains("404") ? "仓库尚未发布正式 Release" : ex.Message;
             Reply("{\"type\":\"updateError\",\"message\":\"" +
-                  ex.Message.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ") +
+                  reason.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ") +
                   "\"}");
         }
     }
