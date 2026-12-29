@@ -82,7 +82,7 @@ internal sealed class MainForm : Form
                 using var doc = JsonDocument.Parse(cfg);
                 var r = doc.RootElement;
                 int defaultsVersion = r.TryGetProperty("defaultsVersion", out var dv) ? dv.GetInt32() : 1;
-                if (defaultsVersion >= 2)
+                if (defaultsVersion >= 3)
                 {
                     int w = r.GetProperty("width").GetInt32();
                     int h = r.GetProperty("height").GetInt32();
@@ -104,9 +104,10 @@ internal sealed class MainForm : Form
             }
         }
         catch { }
-        var work = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1600, 960);
+        // 默认 1440×900：与 MD2 桌面设计稿一致，仍为非全屏；小于屏幕时收敛到工作区
+        var work = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1440, 900);
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(Math.Min(1600, work.Width), Math.Min(960, work.Height));
+        Size = new Size(Math.Min(1440, work.Width), Math.Min(900, work.Height));
     }
 
     protected override void OnClosed(EventArgs e)
@@ -115,7 +116,7 @@ internal sealed class MainForm : Form
         {
             var rect = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
             Directory.CreateDirectory(RoamingDir);
-            var state = new { defaultsVersion = 2, width = rect.Width, height = rect.Height,
+            var state = new { defaultsVersion = 3, width = rect.Width, height = rect.Height,
                               x = rect.X, y = rect.Y, maximized = WindowState == FormWindowState.Maximized };
             File.WriteAllText(WindowStateFile, JsonSerializer.Serialize(state));
         }
