@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="leaf-build" content="htmlcore-1.0.16 | desktop-1.0.16 | mobile-1.0.12">
+<meta name="leaf-build" content="htmlcore-1.0.17 | desktop-1.0.17 | mobile-1.0.13">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#f5f3ee">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1296,7 +1296,7 @@
         <span>设置</span>
       </div>
       <div class="sidebar-footer-item sidebar-about" id="sideAboutBtn" title="关于 Leaf.">
-        <span>Leaf. Version 1.0.16</span>
+        <span>Leaf. Version 1.0.17</span>
       </div>
       <div class="sidebar-footer-item sidebar-app-version" id="appVersionRow" title="点击检查更新" hidden>
         <span id="appVersionLine"></span>
@@ -3551,7 +3551,7 @@ function bind(){
           var what = (needApp ? '应用 Mobile ' + m.mobile : '') + (needApp && needCore ? ' + ' : '')
             + (needCore ? 'Web Core ' + m.htmlcore : '');
           if(!confirm(what + ' 可用，是否下载安装新版应用包？')) return;
-          var apk = asset('Leaf-demo-debug.apk');
+          var apk = asset('Leaf-app.apk');
           if(!apk) throw new Error('最新版本未附带 APK');
           // 原生 DownloadManager 请求 API 资产时带 Accept:octet-stream 才能拿到 APK 二进制；
           // 降级到系统浏览器则必须用 browser_download_url（否则会下到 JSON 元数据）

@@ -6,15 +6,15 @@
 
 | 产品线 | 版本 | git tag | 对应产物 |
 |---|---|---|---|
-| **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.16` | `V1016` | `index.html` / `manifest.webmanifest` |
-| **Desktop**（Windows exe + MSIX） | `1.0.16`（MSIX `1.0.16.0`） | `desktop-v1.0.16` | `LeafDesktop-portable/`、`Leaf-app.msix` |
-| **Mobile**（Android APK） | `1.0.12`（versionCode 13） | `mobile-v1.0.12` | `Leaf-demo-debug.apk` |
+| **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.17` | `V1017` | `index.html` / `manifest.webmanifest` |
+| **Desktop**（Windows exe + MSIX） | `1.0.17`（MSIX `1.0.17.0`） | `desktop-v1.0.17` | `LeafDesktop-portable/`、`Leaf-app.msix` |
+| **Mobile**（Android APK） | `1.0.13`（versionCode 14） | `mobile-v1.0.13` | `Leaf-app.apk` |
 
 三线版本号各自独立递增，无需对齐；HTMLCore 随 Web 仓发布，Desktop / Mobile 随本仓产物发布，本地应用可把若干 debug 合并成一个新版本号。
 
 | 文件 | 平台 | 大小 | 安装方式 |
 |---|---|---|---|
-| `Leaf-demo-debug.apk` | Android 8+ | 9.5MB | 传手机直接安装（debug 签名），包名 `com.wgfuying.leaf`，versionName 1.0.12 / versionCode 13 |
+| `Leaf-app.apk` | Android 8+ | 9.5MB | 传手机直接安装（当前为 debug 签名，包名正式定为 Leaf-app.apk），包名 `com.wgfuying.leaf`，versionName 1.0.13 / versionCode 14 |
 | `Leaf-app.msix` | Windows 10/11 | 11.76MB | **已签名**（CN=5903，签名链验证通过），本机双击即可安装；默认 1600×960 并记忆窗口尺寸；支持小/中/宽/大磁贴与动态磁贴每日回顾；设置内「检查更新」可手动应用内升级；换机需先在管理员 PowerShell 导入 `Leaf-app-signing.cer` 到 `LocalMachine\TrustedPeople` |
 | `LeafDesktop-portable/LeafDesktop.exe` | Windows 10/11 | 2.8MB（整目录） | 免安装，双击即跑；需 .NET 10 Desktop Runtime + WebView2 Runtime（Win11 通常预装）；数据放 `LocalAppData\Leaf-app` |
 
@@ -29,7 +29,7 @@
 - 源码与构建脚本见 `../desktop/LeafDesktop/` 与 `../docs/`
 - 签名与侧载细节见 `../desktop/SIGNING.md`
 - UWP 未产出（调研后选 WebView2 + MSIX 路线，更轻、工具链更省）
-- 以后版本迭代时，新产物直接覆盖本目录即可；桌面与移动端的「检查更新」读取 `releases/leaf-update.json` 清单，**按 APP 版本与 Web Core 版本分别判断**：APP 有新版则下载安装包升级，仅 Web Core 有新版则桌面端热重载 `index.html`（无需重装）。**发新版时必须同步更新 `leaf-update.json` 并创建 Release 附带 `Leaf-app.msix`、`Leaf-demo-debug.apk` 与 `leaf-update.json`**，否则应用内更新会 404 或找不到安装包
+- 以后版本迭代时，新产物直接覆盖本目录即可；桌面与移动端的「检查更新」读取 `releases/leaf-update.json` 清单，**按 APP 版本与 Web Core 版本分别判断**：APP 有新版则下载安装包升级，仅 Web Core 有新版则桌面端热重载 `index.html`（无需重装）。**发新版时必须同步更新 `leaf-update.json`（含 `desktopTag`/`mobileTag`）；`desktop-v*` Release 只附 `Leaf-app.msix` + `leaf-update.json` + `leaf-index.html`，`mobile-v*` Release 只附 `Leaf-app.apk` + `leaf-update.json` + `leaf-index.html`，不混放另一平台的安装包**
 - 动态磁贴：MSIX 声明了 71×71 / 150×150 / 310×150 / 310×310 四档磁贴资产，开始菜单可切换小/中/宽/大；中、宽、大尺寸绑定「每日回顾」，由应用每 15 分钟轮换一条卡片内容（via WinRT `TileUpdateManager`）
 - 应用版本显示：原生壳（Windows / Android）把当前应用版本号注入页面，侧栏底部在 `Leaf. Version x.y.z` 下另显示「应用版本 x.y.z」；Web 端无注入故不显示该行
 - 桌面端数据位置：窗口尺寸与更新源偏好存 `%AppData%\Leaf-app`（Roaming），WebView2 笔记数据缓存存 `%LocalAppData%\Leaf-app\WebView2Data`（Local）；1.0.4 的旧偏好会自动迁移到 Roaming

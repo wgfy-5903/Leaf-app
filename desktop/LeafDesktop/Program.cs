@@ -295,7 +295,8 @@ internal sealed class MainForm : Form
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("LeafDesktop/1.0");
             // 全链路只用 api.github.com（避开 raw.githubusercontent.com 与偶发被代理掐断的直链）
-            using var rel = JsonDocument.Parse(await http.GetStringAsync(ReleasesUrl()));
+            var latestUrl = ReleasesUrl();
+            using var rel = JsonDocument.Parse(await http.GetStringAsync(latestUrl));
             var assets = rel.RootElement.TryGetProperty("assets", out var a) ? a : default;
             string? AssetUrl(string name)
             {
@@ -321,6 +322,19 @@ internal sealed class MainForm : Form
                 manifestText = await r.Content.ReadAsStringAsync();
             using var mf = JsonDocument.Parse(manifestText);
             var root = mf.RootElement;
+            // 按版本线定位 Release 资产：mobile/web 的 Release 不带 MSIX，desktop 的 Release 不带 APK
+            var desktopTag = root.TryGetProperty("desktopTag", out var dt) ? dt.GetString() : null;
+            JsonDocument appRel = rel;
+            if (!string.IsNullOrEmpty(desktopTag) && latestUrl.Contains("/releases/latest"))
+            {
+                try
+                {
+                    var tagUrl = latestUrl.Replace("/releases/latest", "/releases/tags/" + Uri.EscapeDataString(desktopTag));
+                    appRel = JsonDocument.Parse(await http.GetStringAsync(tagUrl));
+                }
+                catch { }
+            }
+            assets = appRel.RootElement.TryGetProperty("assets", out var a2) ? a2 : assets;
             var appVer = ParseVersion(root.TryGetProperty("desktop", out var d) ? d.GetString() ?? "" : "");
             var coreVer = ParseVersion(root.TryGetProperty("htmlcore", out var c) ? c.GetString() ?? "" : "");
             var curApp = AssemblyVersion();
