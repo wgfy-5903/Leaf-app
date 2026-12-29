@@ -24,11 +24,28 @@ internal sealed class MainForm : Form
 {
     private readonly WebView2 _webView = new();
 
-    // 用户调整过的窗口尺寸/位置存本地，离线可用、卸载干净
-    private static readonly string DataDir = Path.Combine(
+    // 偏好（窗口尺寸/更新源）放 Roaming，随用户配置文件漫游；WebView2 数据缓存放 Local
+    private static readonly string LocalDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Leaf-app");
-    private static readonly string WindowStateFile = Path.Combine(DataDir, "window.json");
-    private static readonly string UpdateSourceFile = Path.Combine(DataDir, "update-source.json");
+    private static readonly string RoamingDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Leaf-app");
+    private static readonly string WindowStateFile = Path.Combine(RoamingDir, "window.json");
+    private static readonly string LegacyWindowStateFile = Path.Combine(LocalDir, "window.json");
+    private static readonly string UpdateSourceFile = Path.Combine(RoamingDir, "update-source.json");
+    private static readonly string LegacyUpdateSourceFile = Path.Combine(LocalDir, "update-source.json");
+
+    // 优先读 Roaming；若是 1.0.4 留在 Local 的旧配置，自动迁移到 Roaming
+    private static string ReadConfig(string preferred, string legacy)
+    {
+        if (File.Exists(preferred)) return File.ReadAllText(preferred);
+        if (File.Exists(legacy))
+        {
+            var text = File.ReadAllText(legacy);
+            try { Directory.CreateDirectory(RoamingDir); File.WriteAllText(preferred, text); } catch { }
+            return text;
+        }
+        return "";
+    }
     private static readonly string ApiDefault = "https://api.github.com/repos/wgfy-5903/Leaf-app/releases/latest";
 
     public MainForm()
@@ -49,9 +66,10 @@ internal sealed class MainForm : Form
     {
         try
         {
-            if (File.Exists(WindowStateFile))
+            var cfg = ReadConfig(WindowStateFile, LegacyWindowStateFile);
+            if (!string.IsNullOrEmpty(cfg))
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(WindowStateFile));
+                using var doc = JsonDocument.Parse(cfg);
                 var r = doc.RootElement;
                 int w = r.GetProperty("width").GetInt32();
                 int h = r.GetProperty("height").GetInt32();
@@ -87,7 +105,7 @@ internal sealed class MainForm : Form
         try
         {
             var rect = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-            Directory.CreateDirectory(DataDir);
+            Directory.CreateDirectory(RoamingDir);
             var state = new { width = rect.Width, height = rect.Height, x = rect.X, y = rect.Y,
                               maximized = WindowState == FormWindowState.Maximized };
             File.WriteAllText(WindowStateFile, JsonSerializer.Serialize(state));
@@ -101,7 +119,7 @@ internal sealed class MainForm : Form
     {
         try
         {
-            var userData = Path.Combine(DataDir, "WebView2Data");
+            var userData = Path.Combine(LocalDir, "WebView2Data");
             Directory.CreateDirectory(userData);
 
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
@@ -158,9 +176,10 @@ internal sealed class MainForm : Form
         {
             var current = AssemblyVersion();
             var api = ApiDefault;
-            if (File.Exists(UpdateSourceFile))
+            var sourceCfg = ReadConfig(UpdateSourceFile, LegacyUpdateSourceFile);
+            if (!string.IsNullOrEmpty(sourceCfg))
             {
-                using var cfg = JsonDocument.Parse(File.ReadAllText(UpdateSourceFile));
+                using var cfg = JsonDocument.Parse(sourceCfg);
                 if (cfg.RootElement.TryGetProperty("api", out var u) && Uri.IsWellFormedUriString(u.GetString(), UriKind.Absolute))
                     api = u.GetString()!;
             }

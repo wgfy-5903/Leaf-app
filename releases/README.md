@@ -7,7 +7,7 @@
 | 产品线 | 版本 | git tag | 对应产物 |
 |---|---|---|---|
 | **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.5` | `V105` | `index.html` / `manifest.webmanifest` |
-| **Desktop**（Windows exe + MSIX） | `1.0.4`（MSIX `1.0.4.0`） | `desktop-v1.0.4` | `LeafDesktop-portable/`、`Leaf-app.msix` |
+| **Desktop**（Windows exe + MSIX） | `1.0.5`（MSIX `1.0.5.0`） | `desktop-v1.0.5` | `LeafDesktop-portable/`、`Leaf-app.msix` |
 | **Mobile**（Android APK） | `1.0.2`（versionCode 3） | `mobile-v1.0.2` | `Leaf-demo-debug.apk` |
 
 三线版本号各自独立递增，无需对齐；HTMLCore 随 Web 仓发布，Desktop / Mobile 随本仓产物发布，本地应用可把若干 debug 合并成一个新版本号。
@@ -30,3 +30,4 @@
 - 签名与侧载细节见 `../desktop/SIGNING.md`
 - UWP 未产出（调研后选 WebView2 + MSIX 路线，更轻、工具链更省）
 - 以后版本迭代时，新产物直接覆盖本目录即可
+- 桌面端数据位置：窗口尺寸与更新源偏好存 `%AppData%\Leaf-app`（Roaming），WebView2 笔记数据缓存存 `%LocalAppData%\Leaf-app\WebView2Data`（Local）；1.0.4 的旧偏好会自动迁移到 Roaming
