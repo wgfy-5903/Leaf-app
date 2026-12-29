@@ -249,7 +249,7 @@ internal sealed class MainForm : Form
         catch { return null; }
     }
 
-    private string ManifestUrl()
+    private string ReleasesUrl()
     {
         var sourceCfg = ReadConfig(UpdateSourceFile, LegacyUpdateSourceFile);
         if (!string.IsNullOrEmpty(sourceCfg))
@@ -262,7 +262,7 @@ internal sealed class MainForm : Form
             }
             catch { }
         }
-        return ManifestDefault;
+        return ReleasesLatest;
     }
 
     private async Task CheckUpdateAsync()
@@ -271,8 +271,20 @@ internal sealed class MainForm : Form
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("LeafDesktop/1.0");
-            var manifestText = await http.GetStringAsync(ManifestUrl());
-            using var mf = JsonDocument.Parse(manifestText);
+            // 全链路只用 api.github.com + github.com/releases/download（避开 raw.githubusercontent.com）
+            using var rel = JsonDocument.Parse(await http.GetStringAsync(ReleasesUrl()));
+            var assets = rel.RootElement.TryGetProperty("assets", out var a) ? a : default;
+            string? AssetUrl(string name)
+            {
+                if (assets.ValueKind != JsonValueKind.Array) return null;
+                foreach (var it in assets.EnumerateArray())
+                    if (it.TryGetProperty("name", out var n) && n.GetString() == name
+                        && it.TryGetProperty("browser_download_url", out var u)) return u.GetString();
+                return null;
+            }
+            var manifestUrl = AssetUrl("leaf-update.json");
+            if (string.IsNullOrEmpty(manifestUrl)) throw new Exception("最新版本未附带版本清单 leaf-update.json");
+            using var mf = JsonDocument.Parse(await http.GetStringAsync(manifestUrl));
             var root = mf.RootElement;
             var appVer = ParseVersion(root.TryGetProperty("desktop", out var d) ? d.GetString() ?? "" : "");
             var coreVer = ParseVersion(root.TryGetProperty("htmlcore", out var c) ? c.GetString() ?? "" : "");
@@ -289,12 +301,7 @@ internal sealed class MainForm : Form
 
             if (needApp)
             {
-                var rel = JsonDocument.Parse(await http.GetStringAsync(ReleasesLatest));
-                string? url = null;
-                if (rel.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-                    foreach (var a in assets.EnumerateArray())
-                        if (a.TryGetProperty("name", out var n) && n.GetString() == "Leaf-app.msix"
-                            && a.TryGetProperty("browser_download_url", out var u)) { url = u.GetString(); break; }
+                var url = AssetUrl("Leaf-app.msix");
                 if (string.IsNullOrEmpty(url)) throw new Exception("最新版本未附带 Leaf-app.msix");
                 http.Timeout = TimeSpan.FromSeconds(180);
                 var temp = Path.Combine(Path.GetTempPath(), "Leaf-app-" + appVer + ".msix");
@@ -310,10 +317,10 @@ internal sealed class MainForm : Form
                 return;
             }
 
-            // 仅 Web Core 更新：下载新 index.html 到本机覆盖目录并重载，无需重装 APP
-            var coreUrl = root.TryGetProperty("htmlcoreUrl", out var cu) ? cu.GetString()
-                : "https://raw.githubusercontent.com/wgfy-5903/Leaf-main/main/index.html";
-            if (string.IsNullOrEmpty(coreUrl)) throw new Exception("清单缺少 htmlcoreUrl");
+            // 仅 Web Core 更新：从 Release 资产下载新 index.html 覆盖本机目录并重载，无需重装 APP
+            var coreAsset = root.TryGetProperty("htmlcoreAsset", out var ca) ? ca.GetString() : "leaf-index.html";
+            var coreUrl = AssetUrl(coreAsset ?? "leaf-index.html");
+            if (string.IsNullOrEmpty(coreUrl)) throw new Exception("最新版本未附带 Web Core 资产 " + coreAsset);
             http.Timeout = TimeSpan.FromSeconds(120);
             var newHtml = await http.GetStringAsync(coreUrl);
             if (!newHtml.Contains("leaf-build")) throw new Exception("下载的核心文件无效");
