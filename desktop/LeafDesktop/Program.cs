@@ -137,6 +137,9 @@ internal sealed class MainForm : Form
             Directory.CreateDirectory(userData);
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
             await _webView.EnsureCoreWebView2Async(env);
+            // 注入原生应用版本，页面在版本落款下显示「应用版本 x.y.z」；Web 端无此注入故隐藏
+            await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+                "window.__LEAF_APP__=" + JsonSerializer.Serialize(new { platform = "Windows", version = AssemblyVersion().ToString() }) + ";");
             _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
             _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
 

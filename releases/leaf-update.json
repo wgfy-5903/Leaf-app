@@ -1,7 +1,7 @@
 {
-  "htmlcore": "1.0.8",
-  "desktop": "1.0.10",
-  "mobile": "1.0.4",
+  "htmlcore": "1.0.9",
+  "desktop": "1.0.11",
+  "mobile": "1.0.5",
   "htmlcoreAsset": "leaf-index.html",
-  "releaseTag": "desktop-v1.0.10"
+  "releaseTag": "desktop-v1.0.11"
 }
