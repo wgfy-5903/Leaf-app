@@ -30,8 +30,7 @@ internal sealed class MainForm : Form
         Height = 800;
         MinimumSize = new Size(960, 640);
         StartPosition = FormStartPosition.CenterScreen;
-        // 默认最大化启动：小屏非全屏窗口会把 CSS 压进 Pad 断点，侧栏/按钮整体缩水
-        WindowState = FormWindowState.Maximized;
+        // 默认 1280×800（与 MD2 桌面设计稿一致），不强制最大化
         BackColor = System.Drawing.Color.FromArgb(245, 243, 238); // 暖米纸底，继承 Web 版视觉基线
 
         Controls.Add(_webView);
