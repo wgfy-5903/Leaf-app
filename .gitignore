@@ -40,3 +40,6 @@ Thumbs.db
 # 桌面构建中间产物
 desktop/LeafDesktop/bin/
 desktop/LeafDesktop/obj/
+desktop/LeafLauncher/bin/
+desktop/LeafLauncher/obj/
+desktop/LeafLauncher/payload.zip
