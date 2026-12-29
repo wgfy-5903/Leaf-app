@@ -1,6 +1,9 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -13,9 +16,7 @@ internal static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
-
-        var form = new MainForm();
-        Application.Run(form);
+        Application.Run(new MainForm());
     }
 }
 
@@ -23,15 +24,19 @@ internal sealed class MainForm : Form
 {
     private readonly WebView2 _webView = new();
 
+    // 用户调整过的窗口尺寸/位置存本地，离线可用、卸载干净
+    private static readonly string DataDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Leaf-app");
+    private static readonly string WindowStateFile = Path.Combine(DataDir, "window.json");
+    private static readonly string UpdateSourceFile = Path.Combine(DataDir, "update-source.json");
+    private static readonly string ApiDefault = "https://api.github.com/repos/wgfy-5903/Leaf-app/releases/latest";
+
     public MainForm()
     {
         Text = "Leaf.";
-        Width = 1280;
-        Height = 800;
         MinimumSize = new Size(960, 640);
-        StartPosition = FormStartPosition.CenterScreen;
-        // 默认 1280×800（与 MD2 桌面设计稿一致），不强制最大化
-        BackColor = System.Drawing.Color.FromArgb(245, 243, 238); // 暖米纸底，继承 Web 版视觉基线
+        BackColor = System.Drawing.Color.FromArgb(245, 243, 238); // 暖米纸底
+        LoadWindowState();
 
         Controls.Add(_webView);
         _webView.Dock = DockStyle.Fill;
@@ -39,24 +44,72 @@ internal sealed class MainForm : Form
         Shown += MainForm_Shown;
     }
 
+    /* ---------- 窗口尺寸记忆 ---------- */
+    private void LoadWindowState()
+    {
+        try
+        {
+            if (File.Exists(WindowStateFile))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(WindowStateFile));
+                var r = doc.RootElement;
+                int w = r.GetProperty("width").GetInt32();
+                int h = r.GetProperty("height").GetInt32();
+                int x = r.GetProperty("x").GetInt32();
+                int y = r.GetProperty("y").GetInt32();
+                bool maximized = r.TryGetProperty("maximized", out var mx) && mx.GetBoolean();
+                var area = Screen.FromPoint(new Point(x + 40, y + 40)).WorkingArea;
+                if (w >= 960 && h >= 640 && area.Width >= 960 && area.Height >= 640)
+                {
+                    w = Math.Min(w, area.Width);
+                    h = Math.Min(h, area.Height);
+                    x = Math.Max(area.Left, Math.Min(x, area.Right - w));
+                    y = Math.Max(area.Top, Math.Min(y, area.Bottom - h));
+                    StartPosition = FormStartPosition.Manual;
+                    Location = new Point(x, y);
+                    Size = new Size(w, h);
+                    if (maximized) WindowState = FormWindowState.Maximized;
+                    return;
+                }
+            }
+        }
+        catch { /* 配置损坏则回默认，不影响启动 */ }
+
+        // 默认 1280×800（与 MD2 桌面设计稿一致），略大于屏幕时收敛到工作区
+        var work = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
+        int dw = Math.Min(1280, work.Width), dh = Math.Min(800, work.Height);
+        StartPosition = FormStartPosition.CenterScreen;
+        Size = new Size(dw, dh);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        try
+        {
+            var rect = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            Directory.CreateDirectory(DataDir);
+            var state = new { width = rect.Width, height = rect.Height, x = rect.X, y = rect.Y,
+                              maximized = WindowState == FormWindowState.Maximized };
+            File.WriteAllText(WindowStateFile, JsonSerializer.Serialize(state));
+        }
+        catch { /* 写不进去就算了，绝不阻塞退出 */ }
+        base.OnClosed(e);
+    }
+
+    /* ---------- WebView2 宿主 ---------- */
     private async void MainForm_Shown(object? sender, EventArgs e)
     {
         try
         {
-            // 用户数据放 LocalAppData，卸载干净、不污染文档目录
-            var userData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Leaf-app", "WebView2Data");
+            var userData = Path.Combine(DataDir, "WebView2Data");
             Directory.CreateDirectory(userData);
 
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
             await _webView.EnsureCoreWebView2Async(env);
 
-            // 关掉开发者工具与右键菜单，保持"工具而非平台"的克制
             _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
             _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
 
-            // 离线加载本地 index.html —— 零网络依赖
             var appDir = AppContext.BaseDirectory;
             var index = Path.Combine(appDir, "app", "index.html");
             if (!File.Exists(index))
@@ -71,6 +124,7 @@ internal sealed class MainForm : Form
                 "leaf.local", Path.Combine(appDir, "app"),
                 CoreWebView2HostResourceAccessKind.Allow);
 
+            _webView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
             _webView.CoreWebView2.Navigate("https://leaf.local/index.html");
         }
         catch (Exception ex)
@@ -79,5 +133,97 @@ internal sealed class MainForm : Form
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
         }
+    }
+
+    private void Reply(string json)
+    {
+        try { _webView.CoreWebView2?.PostWebMessageAsString(json); } catch { }
+    }
+
+    /* ---------- 应用内手动检查更新（不点不联网） ---------- */
+    private async void CoreWebView2_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        var raw = e.WebMessageAsJson;
+        if (string.IsNullOrEmpty(raw)) return;
+        var msg = raw;
+        try
+        {
+            using var parsed = JsonDocument.Parse(raw);
+            if (parsed.RootElement.ValueKind == JsonValueKind.String)
+                msg = parsed.RootElement.GetString() ?? "";
+        }
+        catch { }
+        if (msg != "checkUpdate") return;
+        try
+        {
+            var current = AssemblyVersion();
+            var api = ApiDefault;
+            if (File.Exists(UpdateSourceFile))
+            {
+                using var cfg = JsonDocument.Parse(File.ReadAllText(UpdateSourceFile));
+                if (cfg.RootElement.TryGetProperty("api", out var u) && Uri.IsWellFormedUriString(u.GetString(), UriKind.Absolute))
+                    api = u.GetString()!;
+            }
+
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("LeafDesktop/1.0");
+            var json = await http.GetStringAsync(api);
+            using var rel = JsonDocument.Parse(json);
+            var root = rel.RootElement;
+            var tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
+            var latest = ParseVersion(tag);
+            if (latest == null || latest <= current)
+            {
+                Reply("{\"type\":\"updateLatest\",\"version\":\"" + current + "\"}");
+                return;
+            }
+
+            string? url = null;
+            if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var a in assets.EnumerateArray())
+                {
+                    if (a.TryGetProperty("name", out var n) && n.GetString() == "Leaf-app.msix"
+                        && a.TryGetProperty("browser_download_url", out var d))
+                    { url = d.GetString(); break; }
+                }
+            }
+            if (string.IsNullOrEmpty(url))
+            {
+                Reply("{\"type\":\"updateError\",\"message\":\"最新版本未附带 Leaf-app.msix 安装包\"}");
+                return;
+            }
+
+            var temp = Path.Combine(Path.GetTempPath(), "Leaf-app-" + latest + ".msix");
+            using (var resp = await http.GetAsync(url))
+            {
+                resp.EnsureSuccessStatusCode();
+                using var fs = File.Create(temp);
+                await resp.Content.CopyToAsync(fs);
+            }
+            // 走本机 App Installer（与双击安装同一路径，证书已信任即可一键升级）
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(temp)
+            { UseShellExecute = true });
+            Reply("{\"type\":\"updateReady\",\"version\":\"" + latest + "\"}");
+        }
+        catch (Exception ex)
+        {
+            Reply("{\"type\":\"updateError\",\"message\":\"" +
+                  ex.Message.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ") +
+                  "\"}");
+        }
+    }
+
+    private static Version AssemblyVersion()
+    {
+        var v = typeof(MainForm).Assembly.GetName().Version;
+        return v == null ? new Version(1, 0, 0) : new Version(v.Major, v.Minor, v.Build);
+    }
+
+    private static Version? ParseVersion(string tag)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(tag, @"(\d+)\.(\d+)\.(\d+)");
+        if (!m.Success) return null;
+        return new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
     }
 }

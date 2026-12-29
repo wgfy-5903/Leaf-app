@@ -6,8 +6,8 @@
 
 | 产品线 | 版本 | git tag | 对应产物 |
 |---|---|---|---|
-| **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.4` | `V104` | `index.html` / `manifest.webmanifest` |
-| **Desktop**（Windows exe + MSIX） | `1.0.3`（MSIX `1.0.3.0`） | `desktop-v1.0.3` | `LeafDesktop-portable/`、`Leaf-app.msix` |
+| **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.5` | `V105` | `index.html` / `manifest.webmanifest` |
+| **Desktop**（Windows exe + MSIX） | `1.0.4`（MSIX `1.0.4.0`） | `desktop-v1.0.4` | `LeafDesktop-portable/`、`Leaf-app.msix` |
 | **Mobile**（Android APK） | `1.0.2`（versionCode 3） | `mobile-v1.0.2` | `Leaf-demo-debug.apk` |
 
 三线版本号各自独立递增，无需对齐；HTMLCore 随 Web 仓发布，Desktop / Mobile 随本仓产物发布，本地应用可把若干 debug 合并成一个新版本号。
@@ -15,7 +15,7 @@
 | 文件 | 平台 | 大小 | 安装方式 |
 |---|---|---|---|
 | `Leaf-demo-debug.apk` | Android 8+ | 9.5MB | 传手机直接安装（debug 签名），包名 `com.wgfuying.leaf`，versionName 1.0.2 / versionCode 3 |
-| `Leaf-app.msix` | Windows 10/11 | 5.84MB | **已签名**（CN=5903，签名链验证通过），本机双击即可安装（默认最大化启动）；换机需先在管理员 PowerShell 导入 `Leaf-app-signing.cer` 到 `LocalMachine\TrustedPeople` |
+| `Leaf-app.msix` | Windows 10/11 | 5.58MB | **已签名**（CN=5903，签名链验证通过），本机双击即可安装；默认 1280×800 并记忆用户调整过的窗口尺寸；设置内「检查更新」可手动应用内升级；换机需先在管理员 PowerShell 导入 `Leaf-app-signing.cer` 到 `LocalMachine\TrustedPeople` |
 | `LeafDesktop-portable/LeafDesktop.exe` | Windows 10/11 | 2.8MB（整目录） | 免安装，双击即跑；需 .NET 10 Desktop Runtime + WebView2 Runtime（Win11 通常预装）；数据放 `LocalAppData\Leaf-app` |
 
 ## 技术路线
