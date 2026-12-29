@@ -93,9 +93,9 @@ internal sealed class MainForm : Form
         }
         catch { /* 配置损坏则回默认，不影响启动 */ }
 
-        // 默认 1280×800（与 MD2 桌面设计稿一致），略大于屏幕时收敛到工作区
-        var work = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
-        int dw = Math.Min(1280, work.Width), dh = Math.Min(800, work.Height);
+        // 默认 1600×960：适配 1920×1080 等大屏，仍为非全屏；小于屏幕时收敛到工作区
+        var work = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1600, 960);
+        int dw = Math.Min(1600, work.Width), dh = Math.Min(960, work.Height);
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(dw, dh);
     }
