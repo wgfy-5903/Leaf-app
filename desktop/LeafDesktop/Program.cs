@@ -291,7 +291,7 @@ internal sealed class MainForm : Form
     {
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("LeafDesktop/1.0");
             // 全链路只用 api.github.com（避开 raw.githubusercontent.com 与偶发被代理掐断的直链）
             using var rel = JsonDocument.Parse(await http.GetStringAsync(ReleasesUrl()));
@@ -371,7 +371,9 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            var reason = ex.Message.Contains("404") ? "仓库尚未发布正式版本" : ex.Message;
+            var reason = ex.Message.Contains("404") ? "仓库尚未发布正式版本"
+                : (ex.Message.Contains("Timeout") || ex.Message.Contains("canceled"))
+                    ? "连接更新服务器超时，请检查网络后重试" : ex.Message;
             Reply("{\"type\":\"updateError\",\"message\":\"" +
                   reason.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ") + "\"}");
         }
