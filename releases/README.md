@@ -29,7 +29,7 @@
 - 源码与构建脚本见 `../desktop/LeafDesktop/` 与 `../docs/`
 - 签名与侧载细节见 `../desktop/SIGNING.md`
 - UWP 未产出（调研后选 WebView2 + MSIX 路线，更轻、工具链更省）
-- 以后版本迭代时，新产物直接覆盖本目录即可；桌面与移动端的「检查更新」读取 `releases/leaf-update.json` 清单，**按 APP 版本与 Web Core 版本分别判断**：APP 有新版则下载安装包升级，仅 Web Core 有新版则桌面端热重载 `index.html`（无需重装）。**发新版时必须同步更新 `leaf-update.json`（含 `desktopTag`/`mobileTag`）；`desktop-v*` Release 只附 `Leaf-app.msix` + `leaf-update.json` + `leaf-index.html`，`mobile-v*` Release 只附 `Leaf-app.apk` + `leaf-update.json` + `leaf-index.html`，不混放另一平台的安装包**
+- 以后版本迭代时，新产物直接覆盖本目录即可；桌面与移动端的「检查更新」读取 `releases/leaf-update.json` 清单，**按 APP 版本与 Web Core 版本分别判断**：APP 有新版则下载安装包升级，仅 Web Core 有新版则桌面端热重载 `index.html`（无需重装）。**发新版时必须同步更新 `leaf-update.json`（含 `desktopTag`/`mobileTag`），Release 资产按标题决定**：标题同时标 Desktop 与 Mobile → 附 `Leaf-app.msix` + `Leaf-app.apk` + `leaf-update.json` + `leaf-index.html`；只标 Desktop → 仅 MSIX + 清单 + Web Core 资产；只标 Mobile/Web → 仅 APK + 清单 + Web Core 资产，不混放另一平台安装包
 - 动态磁贴：MSIX 声明了 71×71 / 150×150 / 310×150 / 310×310 四档磁贴资产，开始菜单可切换小/中/宽/大；中、宽、大尺寸绑定「每日回顾」，由应用每 15 分钟轮换一条卡片内容（via WinRT `TileUpdateManager`）
 - 应用版本显示：原生壳（Windows / Android）把当前应用版本号注入页面，侧栏底部在 `Leaf. Version x.y.z` 下另显示「应用版本 x.y.z」；Web 端无注入故不显示该行
 - 桌面端数据位置：窗口尺寸与更新源偏好存 `%AppData%\Leaf-app`（Roaming），WebView2 笔记数据缓存存 `%LocalAppData%\Leaf-app\WebView2Data`（Local）；1.0.4 的旧偏好会自动迁移到 Roaming
