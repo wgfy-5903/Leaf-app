@@ -50,6 +50,14 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
+        // WinForms 窗体未显式指定 Icon 时会用内置默认灰黑方块图标，
+        // 覆盖任务栏与标题栏；这里显式加载 Leaf 自己的多尺寸 ICO
+        try
+        {
+            using var iconStream = typeof(MainForm).Assembly.GetManifestResourceStream("LeafDesktop.leaf-icon.ico");
+            if (iconStream != null) Icon = new Icon(iconStream);
+        }
+        catch { }
         Text = "Leaf.";
         MinimumSize = new Size(960, 640);
         BackColor = System.Drawing.Color.FromArgb(245, 243, 238);

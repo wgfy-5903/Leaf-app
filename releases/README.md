@@ -7,7 +7,7 @@
 | 产品线 | 版本 | git tag | 对应产物 |
 |---|---|---|---|
 | **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.17` | `V1017` | `index.html` / `manifest.webmanifest` |
-| **Desktop**（Windows exe + MSIX） | `1.0.18`（MSIX `1.0.18.0`） | `desktop-v1.0.18` | `Leaf-app.msix`、`launcher.exe`、`Portable.zip`、`LeafDesktop-portable/` |
+| **Desktop**（Windows exe + MSIX） | `1.0.19`（MSIX `1.0.19.0`） | `desktop-v1.0.19` | `Leaf-app.msix`、`launcher.exe`、`Portable.zip`、`LeafDesktop-portable/` |
 | **Mobile**（Android APK） | `1.0.13`（versionCode 14） | `mobile-v1.0.13` | `Leaf-app.apk` |
 
 三线版本号各自独立递增，无需对齐；HTMLCore 随 Web 仓发布，Desktop / Mobile 随本仓产物发布，本地应用可把若干 debug 合并成一个新版本号。

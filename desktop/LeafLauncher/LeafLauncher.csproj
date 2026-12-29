@@ -7,7 +7,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>launcher</AssemblyName>
     <RootNamespace>LeafLauncher</RootNamespace>
-    <Version>1.0.18</Version>
+    <Version>1.0.19</Version>
     <ApplicationIcon>..\LeafDesktop\app\leaf-icon.ico</ApplicationIcon>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
@@ -17,5 +17,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="payload.zip" LogicalName="LeafLauncher.payload.zip" />
+    <EmbeddedResource Include="..\LeafDesktop\app\leaf-icon.ico" LogicalName="LeafLauncher.leaf-icon.ico" />
   </ItemGroup>
 </Project>

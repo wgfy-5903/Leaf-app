@@ -183,6 +183,12 @@ namespace LeafLauncher
 
         public InstallerForm()
         {
+            try
+            {
+                using var s = typeof(InstallerForm).Assembly.GetManifestResourceStream("LeafLauncher.leaf-icon.ico");
+                if (s != null) Icon = new Icon(s);
+            }
+            catch { }
             Text = "安装 Leaf.";
             Size = new Size(520, 400);
             MinimumSize = Size;
