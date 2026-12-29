@@ -6,15 +6,15 @@
 
 | 产品线 | 版本 | git tag | 对应产物 |
 |---|---|---|---|
-| **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.11` | `V1011` | `index.html` / `manifest.webmanifest` |
-| **Desktop**（Windows exe + MSIX） | `1.0.13`（MSIX `1.0.13.0`） | `desktop-v1.0.13` | `LeafDesktop-portable/`、`Leaf-app.msix` |
-| **Mobile**（Android APK） | `1.0.7`（versionCode 8） | `mobile-v1.0.7` | `Leaf-demo-debug.apk` |
+| **HTMLCore**（Web 主仓 `Leaf.` / 子仓 `leaf`） | `1.0.12` | `V1012` | `index.html` / `manifest.webmanifest` |
+| **Desktop**（Windows exe + MSIX） | `1.0.14`（MSIX `1.0.14.0`） | `desktop-v1.0.14` | `LeafDesktop-portable/`、`Leaf-app.msix` |
+| **Mobile**（Android APK） | `1.0.8`（versionCode 9） | `mobile-v1.0.8` | `Leaf-demo-debug.apk` |
 
 三线版本号各自独立递增，无需对齐；HTMLCore 随 Web 仓发布，Desktop / Mobile 随本仓产物发布，本地应用可把若干 debug 合并成一个新版本号。
 
 | 文件 | 平台 | 大小 | 安装方式 |
 |---|---|---|---|
-| `Leaf-demo-debug.apk` | Android 8+ | 9.5MB | 传手机直接安装（debug 签名），包名 `com.wgfuying.leaf`，versionName 1.0.7 / versionCode 8 |
+| `Leaf-demo-debug.apk` | Android 8+ | 9.5MB | 传手机直接安装（debug 签名），包名 `com.wgfuying.leaf`，versionName 1.0.8 / versionCode 9 |
 | `Leaf-app.msix` | Windows 10/11 | 11.76MB | **已签名**（CN=5903，签名链验证通过），本机双击即可安装；默认 1600×960 并记忆窗口尺寸；支持小/中/宽/大磁贴与动态磁贴每日回顾；设置内「检查更新」可手动应用内升级；换机需先在管理员 PowerShell 导入 `Leaf-app-signing.cer` 到 `LocalMachine\TrustedPeople` |
 | `LeafDesktop-portable/LeafDesktop.exe` | Windows 10/11 | 2.8MB（整目录） | 免安装，双击即跑；需 .NET 10 Desktop Runtime + WebView2 Runtime（Win11 通常预装）；数据放 `LocalAppData\Leaf-app` |
 
