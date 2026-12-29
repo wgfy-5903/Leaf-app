@@ -1,12 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using Windows.Data.Xml.Dom;
+using Windows.UI.Notifications;
 
 namespace LeafDesktop;
 
@@ -24,17 +29,37 @@ internal sealed class MainForm : Form
 {
     private readonly WebView2 _webView = new();
 
-    // 偏好（窗口尺寸/更新源）放 Roaming，随用户配置文件漫游；WebView2 数据缓存放 Local
     private static readonly string LocalDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Leaf-app");
     private static readonly string RoamingDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Leaf-app");
+    private static readonly string WebOverrideDir = Path.Combine(LocalDir, "web");
     private static readonly string WindowStateFile = Path.Combine(RoamingDir, "window.json");
     private static readonly string LegacyWindowStateFile = Path.Combine(LocalDir, "window.json");
     private static readonly string UpdateSourceFile = Path.Combine(RoamingDir, "update-source.json");
     private static readonly string LegacyUpdateSourceFile = Path.Combine(LocalDir, "update-source.json");
 
-    // 优先读 Roaming；若是 1.0.4 留在 Local 的旧配置，自动迁移到 Roaming
+    private const string ManifestDefault =
+        "https://raw.githubusercontent.com/wgfy-5903/Leaf-app/main/releases/leaf-update.json";
+    private const string ReleasesLatest =
+        "https://api.github.com/repos/wgfy-5903/Leaf-app/releases/latest";
+
+    private readonly List<string> _tileItems = new();
+    private int _tileIndex = 0;
+    private System.Threading.Timer? _tileTimer;
+
+    public MainForm()
+    {
+        Text = "Leaf.";
+        MinimumSize = new Size(960, 640);
+        BackColor = System.Drawing.Color.FromArgb(245, 243, 238);
+        LoadWindowState();
+        Controls.Add(_webView);
+        _webView.Dock = DockStyle.Fill;
+        Shown += MainForm_Shown;
+    }
+
+    /* ---------- 窗口尺寸记忆 ---------- */
     private static string ReadConfig(string preferred, string legacy)
     {
         if (File.Exists(preferred)) return File.ReadAllText(preferred);
@@ -46,22 +71,7 @@ internal sealed class MainForm : Form
         }
         return "";
     }
-    private static readonly string ApiDefault = "https://api.github.com/repos/wgfy-5903/Leaf-app/releases/latest";
 
-    public MainForm()
-    {
-        Text = "Leaf.";
-        MinimumSize = new Size(960, 640);
-        BackColor = System.Drawing.Color.FromArgb(245, 243, 238); // 暖米纸底
-        LoadWindowState();
-
-        Controls.Add(_webView);
-        _webView.Dock = DockStyle.Fill;
-
-        Shown += MainForm_Shown;
-    }
-
-    /* ---------- 窗口尺寸记忆 ---------- */
     private void LoadWindowState()
     {
         try
@@ -71,36 +81,32 @@ internal sealed class MainForm : Form
             {
                 using var doc = JsonDocument.Parse(cfg);
                 var r = doc.RootElement;
-                // 默认尺寸代次：旧版（无此字段）记录的 1280×800 不再套用，避免升级后窗口仍显小
                 int defaultsVersion = r.TryGetProperty("defaultsVersion", out var dv) ? dv.GetInt32() : 1;
-                if (defaultsVersion < 2) throw new FormatException("outdated defaults");
-                int w = r.GetProperty("width").GetInt32();
-                int h = r.GetProperty("height").GetInt32();
-                int x = r.GetProperty("x").GetInt32();
-                int y = r.GetProperty("y").GetInt32();
-                bool maximized = r.TryGetProperty("maximized", out var mx) && mx.GetBoolean();
-                var area = Screen.FromPoint(new Point(x + 40, y + 40)).WorkingArea;
-                if (w >= 960 && h >= 640 && area.Width >= 960 && area.Height >= 640)
+                if (defaultsVersion >= 2)
                 {
-                    w = Math.Min(w, area.Width);
-                    h = Math.Min(h, area.Height);
-                    x = Math.Max(area.Left, Math.Min(x, area.Right - w));
-                    y = Math.Max(area.Top, Math.Min(y, area.Bottom - h));
-                    StartPosition = FormStartPosition.Manual;
-                    Location = new Point(x, y);
-                    Size = new Size(w, h);
-                    if (maximized) WindowState = FormWindowState.Maximized;
-                    return;
+                    int w = r.GetProperty("width").GetInt32();
+                    int h = r.GetProperty("height").GetInt32();
+                    int x = r.GetProperty("x").GetInt32();
+                    int y = r.GetProperty("y").GetInt32();
+                    bool maximized = r.TryGetProperty("maximized", out var mx) && mx.GetBoolean();
+                    var area = Screen.FromPoint(new Point(x + 40, y + 40)).WorkingArea;
+                    if (w >= 960 && h >= 640 && area.Width >= 960 && area.Height >= 640)
+                    {
+                        w = Math.Min(w, area.Width); h = Math.Min(h, area.Height);
+                        x = Math.Max(area.Left, Math.Min(x, area.Right - w));
+                        y = Math.Max(area.Top, Math.Min(y, area.Bottom - h));
+                        StartPosition = FormStartPosition.Manual;
+                        Location = new Point(x, y); Size = new Size(w, h);
+                        if (maximized) WindowState = FormWindowState.Maximized;
+                        return;
+                    }
                 }
             }
         }
-        catch { /* 配置损坏则回默认，不影响启动 */ }
-
-        // 默认 1600×960：适配 1920×1080 等大屏，仍为非全屏；小于屏幕时收敛到工作区
+        catch { }
         var work = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1600, 960);
-        int dw = Math.Min(1600, work.Width), dh = Math.Min(960, work.Height);
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(dw, dh);
+        Size = new Size(Math.Min(1600, work.Width), Math.Min(960, work.Height));
     }
 
     protected override void OnClosed(EventArgs e)
@@ -109,49 +115,47 @@ internal sealed class MainForm : Form
         {
             var rect = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
             Directory.CreateDirectory(RoamingDir);
-            var state = new { defaultsVersion = 2, width = rect.Width, height = rect.Height, x = rect.X, y = rect.Y,
-                              maximized = WindowState == FormWindowState.Maximized };
+            var state = new { defaultsVersion = 2, width = rect.Width, height = rect.Height,
+                              x = rect.X, y = rect.Y, maximized = WindowState == FormWindowState.Maximized };
             File.WriteAllText(WindowStateFile, JsonSerializer.Serialize(state));
         }
-        catch { /* 写不进去就算了，绝不阻塞退出 */ }
+        catch { }
+        _tileTimer?.Dispose();
         base.OnClosed(e);
     }
 
     /* ---------- WebView2 宿主 ---------- */
+    private string AppDir => AppContext.BaseDirectory;
+    private string WebRoot => File.Exists(Path.Combine(WebOverrideDir, "index.html"))
+        ? WebOverrideDir : Path.Combine(AppDir, "app");
+
     private async void MainForm_Shown(object? sender, EventArgs e)
     {
         try
         {
             var userData = Path.Combine(LocalDir, "WebView2Data");
             Directory.CreateDirectory(userData);
-
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
             await _webView.EnsureCoreWebView2Async(env);
-
             _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
             _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
 
-            var appDir = AppContext.BaseDirectory;
-            var index = Path.Combine(appDir, "app", "index.html");
+            var index = Path.Combine(WebRoot, "index.html");
             if (!File.Exists(index))
             {
-                MessageBox.Show($"找不到应用资源：\n{index}", "Leaf.",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-                Close();
-                return;
+                MessageBox.Show($"找不到应用资源：\n{index}", "Leaf.", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Close(); return;
             }
-
-            _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                "leaf.local", Path.Combine(appDir, "app"),
+            _webView.CoreWebView2.SetVirtualHostNameToFolderMapping("leaf.local", WebRoot,
                 CoreWebView2HostResourceAccessKind.Allow);
-
             _webView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
             _webView.CoreWebView2.Navigate("https://leaf.local/index.html");
+            _tileTimer = new System.Threading.Timer(_ => { try { BeginInvoke(new Action(UpdateLiveTile)); } catch { } },
+                null, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15));
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"启动失败：\n{ex.Message}", "Leaf.",
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show($"启动失败：\n{ex.Message}", "Leaf.", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
         }
     }
@@ -161,94 +165,174 @@ internal sealed class MainForm : Form
         try { _webView.CoreWebView2?.PostWebMessageAsString(json); } catch { }
     }
 
-    /* ---------- 应用内手动检查更新（不点不联网） ---------- */
-    private async void CoreWebView2_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    /* ---------- 动态磁贴：每日回顾，中/宽/大三尺寸，定时轮换 ---------- */
+    private static string XmlEsc(string s)
+    {
+        return System.Security.SecurityElement.Escape(s ?? "") ?? "";
+    }
+
+    private void UpdateLiveTile()
+    {
+        try
+        {
+            var updater = TileUpdateManager.CreateTileUpdaterForApplication();
+            var text = _tileItems.Count > 0
+                ? _tileItems[_tileIndex++ % _tileItems.Count]
+                : "一叶落地，一念生根。";
+            var shortText = text.Length > 92 ? text.Substring(0, 92) + "…" : text;
+            var xml =
+                "<tile><visual>" +
+                "<binding template=\"TileSquare71x71IconWithBadge\"><image id=\"1\" src=\"ms-appx:///app/Tiles/Square71x71Logo.png\" alt=\"Leaf.\"/></binding>" +
+                "<binding template=\"TileSquare150x150Text04\" branding=\"name\"><text id=\"1\">" + XmlEsc(shortText) + "</text></binding>" +
+                "<binding template=\"TileWide310x150Text04\" branding=\"name\"><text id=\"1\">" + XmlEsc(shortText) + "</text></binding>" +
+                "<binding template=\"TileSquare310x310Text09\" branding=\"name\"><text id=\"1\">每日回顾</text><text id=\"2\">" + XmlEsc(text) + "</text></binding>" +
+                "</visual></tile>";
+            var doc = new XmlDocument();
+            doc.LoadXml(xml);
+            updater.Update(new TileNotification(doc));
+        }
+        catch { /* 非 MSIX 环境不支持动态磁贴，静默跳过 */ }
+    }
+
+    /* ---------- 宿主消息分派 ---------- */
+    private void CoreWebView2_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         var raw = e.WebMessageAsJson;
         if (string.IsNullOrEmpty(raw)) return;
-        var msg = raw;
-        try
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(raw); } catch { return; }
+        using (doc)
         {
-            using var parsed = JsonDocument.Parse(raw);
-            if (parsed.RootElement.ValueKind == JsonValueKind.String)
-                msg = parsed.RootElement.GetString() ?? "";
-        }
-        catch { }
-        if (msg != "checkUpdate") return;
-        try
-        {
-            var current = AssemblyVersion();
-            var api = ApiDefault;
-            var sourceCfg = ReadConfig(UpdateSourceFile, LegacyUpdateSourceFile);
-            if (!string.IsNullOrEmpty(sourceCfg))
+            var r = doc.RootElement;
+            if (r.ValueKind == JsonValueKind.String && r.GetString() == "checkUpdate")
             {
-                using var cfg = JsonDocument.Parse(sourceCfg);
-                if (cfg.RootElement.TryGetProperty("api", out var u) && Uri.IsWellFormedUriString(u.GetString(), UriKind.Absolute))
-                    api = u.GetString()!;
-            }
-
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("LeafDesktop/1.0");
-            var json = await http.GetStringAsync(api);
-            using var rel = JsonDocument.Parse(json);
-            var root = rel.RootElement;
-            var tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
-            var latest = ParseVersion(tag);
-            if (latest == null || latest <= current)
-            {
-                Reply("{\"type\":\"updateLatest\",\"version\":\"" + current + "\"}");
+                _ = CheckUpdateAsync();
                 return;
             }
-
-            string? url = null;
-            if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            if (r.ValueKind == JsonValueKind.Object && r.TryGetProperty("type", out var t))
             {
-                foreach (var a in assets.EnumerateArray())
+                var kind = t.GetString();
+                if (kind == "tileData" && r.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
                 {
-                    if (a.TryGetProperty("name", out var n) && n.GetString() == "Leaf-app.msix"
-                        && a.TryGetProperty("browser_download_url", out var d))
-                    { url = d.GetString(); break; }
+                    _tileItems.Clear();
+                    foreach (var it in items.EnumerateArray())
+                    {
+                        var s = it.GetString();
+                        if (!string.IsNullOrWhiteSpace(s)) _tileItems.Add(s!);
+                    }
+                    UpdateLiveTile();
                 }
             }
-            if (string.IsNullOrEmpty(url))
-            {
-                Reply("{\"type\":\"updateError\",\"message\":\"最新版本未附带 Leaf-app.msix 安装包\"}");
-                return;
-            }
-
-            var temp = Path.Combine(Path.GetTempPath(), "Leaf-app-" + latest + ".msix");
-            // API 请求 10s 快速失败；安装包下载放宽到 180s，兼容慢速网络
-            http.Timeout = TimeSpan.FromSeconds(180);
-            using (var resp = await http.GetAsync(url))
-            {
-                resp.EnsureSuccessStatusCode();
-                using var fs = File.Create(temp);
-                await resp.Content.CopyToAsync(fs);
-            }
-            // 走本机 App Installer（与双击安装同一路径，证书已信任即可一键升级）
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(temp)
-            { UseShellExecute = true });
-            Reply("{\"type\":\"updateReady\",\"version\":\"" + latest + "\"}");
-        }
-        catch (Exception ex)
-        {
-            var reason = ex.Message.Contains("404") ? "仓库尚未发布正式 Release" : ex.Message;
-            Reply("{\"type\":\"updateError\",\"message\":\"" +
-                  reason.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ") +
-                  "\"}");
         }
     }
 
+    /* ---------- 双线更新：APP 版本 + Web Core 版本各自独立判断 ---------- */
     private static Version AssemblyVersion()
     {
         var v = typeof(MainForm).Assembly.GetName().Version;
         return v == null ? new Version(1, 0, 0) : new Version(v.Major, v.Minor, v.Build);
     }
 
-    private static Version? ParseVersion(string tag)
+    private static Version? ParseVersion(string s)
     {
-        var m = System.Text.RegularExpressions.Regex.Match(tag, @"(\d+)\.(\d+)\.(\d+)");
-        if (!m.Success) return null;
-        return new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
+        var m = Regex.Match(s ?? "", @"(\d+)\.(\d+)\.(\d+)");
+        return m.Success ? new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value)) : null;
+    }
+
+    private Version? CurrentHtmlCore()
+    {
+        try
+        {
+            var html = File.ReadAllText(Path.Combine(WebRoot, "index.html"));
+            return ParseVersion(Regex.Match(html, @"htmlcore-(\d+\.\d+\.\d+)").Value);
+        }
+        catch { return null; }
+    }
+
+    private string ManifestUrl()
+    {
+        var sourceCfg = ReadConfig(UpdateSourceFile, LegacyUpdateSourceFile);
+        if (!string.IsNullOrEmpty(sourceCfg))
+        {
+            try
+            {
+                using var cfg = JsonDocument.Parse(sourceCfg);
+                if (cfg.RootElement.TryGetProperty("api", out var u) &&
+                    Uri.IsWellFormedUriString(u.GetString(), UriKind.Absolute)) return u.GetString()!;
+            }
+            catch { }
+        }
+        return ManifestDefault;
+    }
+
+    private async Task CheckUpdateAsync()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("LeafDesktop/1.0");
+            var manifestText = await http.GetStringAsync(ManifestUrl());
+            using var mf = JsonDocument.Parse(manifestText);
+            var root = mf.RootElement;
+            var appVer = ParseVersion(root.TryGetProperty("desktop", out var d) ? d.GetString() ?? "" : "");
+            var coreVer = ParseVersion(root.TryGetProperty("htmlcore", out var c) ? c.GetString() ?? "" : "");
+            var curApp = AssemblyVersion();
+            var curCore = CurrentHtmlCore();
+            var needApp = appVer != null && appVer > curApp;
+            var needCore = coreVer != null && (curCore == null || coreVer > curCore);
+
+            if (!needApp && !needCore)
+            {
+                Reply("{\"type\":\"updateLatest\",\"version\":\"Desktop " + curApp + " / Web Core " + curCore + "\"}");
+                return;
+            }
+
+            if (needApp)
+            {
+                var rel = JsonDocument.Parse(await http.GetStringAsync(ReleasesLatest));
+                string? url = null;
+                if (rel.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                    foreach (var a in assets.EnumerateArray())
+                        if (a.TryGetProperty("name", out var n) && n.GetString() == "Leaf-app.msix"
+                            && a.TryGetProperty("browser_download_url", out var u)) { url = u.GetString(); break; }
+                if (string.IsNullOrEmpty(url)) throw new Exception("最新版本未附带 Leaf-app.msix");
+                http.Timeout = TimeSpan.FromSeconds(180);
+                var temp = Path.Combine(Path.GetTempPath(), "Leaf-app-" + appVer + ".msix");
+                using (var resp = await http.GetAsync(url))
+                {
+                    resp.EnsureSuccessStatusCode();
+                    using var fs = File.Create(temp);
+                    await resp.Content.CopyToAsync(fs);
+                }
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(temp) { UseShellExecute = true });
+                Reply("{\"type\":\"updateReady\",\"version\":\"Desktop " + appVer +
+                      (needCore ? " + Web Core " + coreVer : "") + "\"}");
+                return;
+            }
+
+            // 仅 Web Core 更新：下载新 index.html 到本机覆盖目录并重载，无需重装 APP
+            var coreUrl = root.TryGetProperty("htmlcoreUrl", out var cu) ? cu.GetString()
+                : "https://raw.githubusercontent.com/wgfy-5903/Leaf-main/main/index.html";
+            if (string.IsNullOrEmpty(coreUrl)) throw new Exception("清单缺少 htmlcoreUrl");
+            http.Timeout = TimeSpan.FromSeconds(120);
+            var newHtml = await http.GetStringAsync(coreUrl);
+            if (!newHtml.Contains("leaf-build")) throw new Exception("下载的核心文件无效");
+            Directory.CreateDirectory(WebOverrideDir);
+            foreach (var f in Directory.GetFiles(Path.Combine(AppDir, "app"), "*", SearchOption.AllDirectories))
+            {
+                var relPath = Path.GetRelativePath(Path.Combine(AppDir, "app"), f);
+                var dst = Path.Combine(WebOverrideDir, relPath);
+                if (!File.Exists(dst)) { Directory.CreateDirectory(Path.GetDirectoryName(dst)!); File.Copy(f, dst, true); }
+            }
+            File.WriteAllText(Path.Combine(WebOverrideDir, "index.html"), newHtml);
+            Reply("{\"type\":\"webcoreUpdated\",\"version\":\"Web Core " + coreVer + "\"}");
+            _webView.CoreWebView2?.Reload();
+        }
+        catch (Exception ex)
+        {
+            var reason = ex.Message.Contains("404") ? "仓库尚未发布正式版本" : ex.Message;
+            Reply("{\"type\":\"updateError\",\"message\":\"" +
+                  reason.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ") + "\"}");
+        }
     }
 }
