@@ -268,13 +268,32 @@ internal sealed class MainForm : Form
         return ReleasesLatest;
     }
 
+    private async Task<HttpResponseMessage> GetAssetAsync(HttpClient http, string? apiUrl, string? browserUrl)
+    {
+        Exception? last = null;
+        foreach (var u in new[] { apiUrl, browserUrl })
+        {
+            if (string.IsNullOrEmpty(u)) continue;
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, u);
+                req.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/octet-stream"));
+                var resp = await http.SendAsync(req);
+                resp.EnsureSuccessStatusCode();
+                return resp;
+            }
+            catch (Exception ex) { last = ex; }
+        }
+        throw last ?? new Exception("无法下载更新资产");
+    }
+
     private async Task CheckUpdateAsync()
     {
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("LeafDesktop/1.0");
-            // 全链路只用 api.github.com + github.com/releases/download（避开 raw.githubusercontent.com）
+            // 全链路只用 api.github.com（避开 raw.githubusercontent.com 与偶发被代理掐断的直链）
             using var rel = JsonDocument.Parse(await http.GetStringAsync(ReleasesUrl()));
             var assets = rel.RootElement.TryGetProperty("assets", out var a) ? a : default;
             string? AssetUrl(string name)
@@ -285,9 +304,21 @@ internal sealed class MainForm : Form
                         && it.TryGetProperty("browser_download_url", out var u)) return u.GetString();
                 return null;
             }
-            var manifestUrl = AssetUrl("leaf-update.json");
-            if (string.IsNullOrEmpty(manifestUrl)) throw new Exception("最新版本未附带版本清单 leaf-update.json");
-            using var mf = JsonDocument.Parse(await http.GetStringAsync(manifestUrl));
+            string? AssetApiUrl(string name)
+            {
+                if (assets.ValueKind != JsonValueKind.Array) return null;
+                foreach (var it in assets.EnumerateArray())
+                    if (it.TryGetProperty("name", out var n) && n.GetString() == name
+                        && it.TryGetProperty("id", out var id)) return ReleasesUrl().Replace("/releases/latest", "/releases/assets/" + id.GetRawText());
+                return null;
+            }
+            string? manifestApi = AssetApiUrl("leaf-update.json"), manifestWeb = AssetUrl("leaf-update.json");
+            if (string.IsNullOrEmpty(manifestApi) && string.IsNullOrEmpty(manifestWeb))
+                throw new Exception("最新版本未附带版本清单 leaf-update.json");
+            string manifestText;
+            using (var r = await GetAssetAsync(http, manifestApi, manifestWeb))
+                manifestText = await r.Content.ReadAsStringAsync();
+            using var mf = JsonDocument.Parse(manifestText);
             var root = mf.RootElement;
             var appVer = ParseVersion(root.TryGetProperty("desktop", out var d) ? d.GetString() ?? "" : "");
             var coreVer = ParseVersion(root.TryGetProperty("htmlcore", out var c) ? c.GetString() ?? "" : "");
@@ -304,28 +335,28 @@ internal sealed class MainForm : Form
 
             if (needApp)
             {
-                var url = AssetUrl("Leaf-app.msix");
-                if (string.IsNullOrEmpty(url)) throw new Exception("最新版本未附带 Leaf-app.msix");
+                string? api = AssetApiUrl("Leaf-app.msix"), web = AssetUrl("Leaf-app.msix");
+                if (string.IsNullOrEmpty(api) && string.IsNullOrEmpty(web)) throw new Exception("最新版本未附带 Leaf-app.msix");
                 http.Timeout = TimeSpan.FromSeconds(180);
                 var temp = Path.Combine(Path.GetTempPath(), "Leaf-app-" + appVer + ".msix");
-                using (var resp = await http.GetAsync(url))
-                {
-                    resp.EnsureSuccessStatusCode();
-                    using var fs = File.Create(temp);
+                using (var resp = await GetAssetAsync(http, api, web))
+                using (var fs = File.Create(temp))
                     await resp.Content.CopyToAsync(fs);
-                }
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(temp) { UseShellExecute = true });
                 Reply("{\"type\":\"updateReady\",\"version\":\"Desktop " + appVer +
                       (needCore ? " + Web Core " + coreVer : "") + "\"}");
                 return;
             }
 
-            // 仅 Web Core 更新：从 Release 资产下载新 index.html 覆盖本机目录并重载，无需重装 APP
+            // 仅 Web Core 更新：下载新 index.html 到本机覆盖目录并重载，无需重装 APP
             var coreAsset = root.TryGetProperty("htmlcoreAsset", out var ca) ? ca.GetString() : "leaf-index.html";
-            var coreUrl = AssetUrl(coreAsset ?? "leaf-index.html");
-            if (string.IsNullOrEmpty(coreUrl)) throw new Exception("最新版本未附带 Web Core 资产 " + coreAsset);
+            string? coreApi = AssetApiUrl(coreAsset ?? "leaf-index.html"), coreWeb = AssetUrl(coreAsset ?? "leaf-index.html");
+            if (string.IsNullOrEmpty(coreApi) && string.IsNullOrEmpty(coreWeb))
+                throw new Exception("最新版本未附带 Web Core 资产 " + coreAsset);
             http.Timeout = TimeSpan.FromSeconds(120);
-            var newHtml = await http.GetStringAsync(coreUrl);
+            string newHtml;
+            using (var resp = await GetAssetAsync(http, coreApi, coreWeb))
+                newHtml = await resp.Content.ReadAsStringAsync();
             if (!newHtml.Contains("leaf-build")) throw new Exception("下载的核心文件无效");
             Directory.CreateDirectory(WebOverrideDir);
             foreach (var f in Directory.GetFiles(Path.Combine(AppDir, "app"), "*", SearchOption.AllDirectories))
