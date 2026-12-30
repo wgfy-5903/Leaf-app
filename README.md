@@ -26,6 +26,8 @@
 - [x] Windows 桌面端可行性调研（MSIX / UWP / WebView2 / Tauri / Electron）
 - [x] Windows 桌面应用落地
 - [x] 轻量打包与发布
+- [x] macOS 设计稿落地（1440×900 · MD2 骨架 + Leaf 皮肤 · 系统菜单栏与交通灯）
+- [ ] macOS 原生应用落地（Swift + WKWebView · arm64 · ad-hoc 签名与自托管更新）
 
 ## 署名
 
@@ -77,6 +79,8 @@ One person and one Buddy, built **casually and maintained casually**.
 - [x] Windows desktop feasibility research (MSIX / UWP / WebView2 / Tauri / Electron)
 - [x] Windows desktop app shipped
 - [x] Lightweight packaging and release (MSIX + Portable.zip + PATH-ready launcher.exe)
+- [x] macOS design screen shipped (1440×900, MD2 skeleton + Leaf skin, native menu bar & traffic lights)
+- [ ] macOS native app (Swift + WKWebView, arm64, ad-hoc signing & self-hosted updates)
 
 ---
 
