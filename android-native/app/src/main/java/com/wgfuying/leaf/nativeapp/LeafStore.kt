@@ -93,21 +93,32 @@ class LeafStore(context: Context) : SQLiteOpenHelper(context, "leaf_cards.db", n
         if (it.moveToFirst()) it.getInt(0) else 0
     }
 
-    /** 从 WebView2/Capacitor 旧版 IndexedDB 的 LevelDB 文件中抢救卡片（一次性迁移） */
+    /**
+     * 从旧版 Capacitor WebView IndexedDB 的 LevelDB 文件中抢救卡片（一次性、严格有界）。
+     * 绝不允许迁移过程拖垮或 OOM 主进程：限制单文件大小、总扫描字节、文件数与条数；
+     * 若上次发生过崩溃则直接跳过，避免「迁移 → 崩溃 → 再迁移」死循环。
+     */
     @Synchronized
     fun migrateLegacyIndexedDb(context: Context): Int {
-        if (count() > 0) return 0
-        val dir = File(context.filesDir.parentFile, "app_webview/Default/IndexedDB")
-        if (!dir.exists()) return 0
-        var migrated = 0
-        val seen = HashSet<String>()
-        dir.walkTopDown().filter { it.isFile && (it.name.endsWith(".log") || it.name.endsWith(".ldb")) }
-            .forEach { file ->
-                val text = try {
-                    String(file.readBytes(), Charsets.ISO_8859_1)
-                } catch (_: Exception) { return@forEach }
-                val objPattern = Regex("\\{[^{}]{0,20000}\"content\"[^{}]{0,20000}\\}")
+        return try {
+            if (count() > 0 || CrashGuard.hasCrash(context)) return 0
+            val dir = File(context.filesDir.parentFile, "app_webview/Default/IndexedDB")
+            if (!dir.exists()) return 0
+            val objPattern = Regex("\\{[^{}]{0,4096}\"content\"[^{}]{0,4096}\\}")
+            var migrated = 0
+            var scanned = 0
+            val seen = HashSet<String>()
+            val files = dir.walkTopDown()
+                .filter { it.isFile && (it.name.endsWith(".log") || it.name.endsWith(".ldb")) }
+                .sortedByDescending { it.length() }
+                .take(4)
+            for (file in files) {
+                if (scanned > 8 * 1024 * 1024 || migrated >= 300) break
+                if (file.length() > 3 * 1024 * 1024) continue
+                val text = String(file.readBytes(), Charsets.ISO_8859_1)
+                scanned += text.length
                 objPattern.findAll(text).forEach { match ->
+                    if (migrated >= 300) return@forEach
                     try {
                         val o = JSONObject(match.value)
                         val content = o.optString("content", "")
@@ -115,13 +126,12 @@ class LeafStore(context: Context) : SQLiteOpenHelper(context, "leaf_cards.db", n
                         val id = o.optString("id", UUID.randomUUID().toString())
                         if (!seen.add(id)) return@forEach
                         val created = o.optLong("created", o.optLong("created_at", System.currentTimeMillis()))
-                        val updated = o.optLong("updated", created)
                         put(Card(
                             id = id,
                             content = content,
                             tags = Card.extractTags(content),
                             created = created,
-                            updated = updated,
+                            updated = o.optLong("updated", created),
                             pinned = o.optBoolean("pinned", false),
                             deleted = o.optBoolean("deleted", false)
                         ))
@@ -129,6 +139,7 @@ class LeafStore(context: Context) : SQLiteOpenHelper(context, "leaf_cards.db", n
                     } catch (_: Exception) {}
                 }
             }
-        return migrated
+            migrated
+        } catch (_: Exception) { 0 }
     }
 }

@@ -1,6 +1,8 @@
 package com.wgfuying.leaf.nativeapp
 
+import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -155,6 +157,19 @@ fun LeafSettings(
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = LeafColors.Line)
             SettingsRow("检查更新 Mobile") { doUpdate() }
+            SettingsRow("导出崩溃日志") {
+                val text = CrashGuard.read(context)
+                if (text.isBlank()) { onToast("暂无崩溃日志"); return@SettingsRow }
+                val f = File(context.cacheDir, "leaf-crash.log")
+                f.writeText(text)
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(share, "发送崩溃日志"))
+            }
             SettingsRow("关于 Leaf.") { onToast("Leaf. · 一叶落地，一念生根。无 AI · 零付费 · 离线 · 5903") }
             Spacer(Modifier.height(16.dp))
             if (status.isNotEmpty()) Text(status, fontSize = 12.sp, color = LeafColors.Cyan)

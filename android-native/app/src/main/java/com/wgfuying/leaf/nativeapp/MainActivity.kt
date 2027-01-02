@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashGuard.install(this)
         super.onCreate(savedInstanceState)
         // 无 SplashScreen 主题、无 setTheme 切换、无 WebView 初始化：
         // 冷启动直接渲染暖米纸底主界面，彻底消除 Capacitor 时代的首启跳页。
