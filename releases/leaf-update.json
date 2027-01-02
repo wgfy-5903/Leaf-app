@@ -1,9 +1,9 @@
 {
   "htmlcore": "1.0.17",
   "desktop": "1.0.20",
-  "mobile": "1.0.14",
+  "mobile": "2.0.0",
   "htmlcoreAsset": "leaf-index.html",
   "desktopTag": "desktop-v1.0.20",
-  "mobileTag": "mobile-v1.0.14",
-  "releaseTag": "desktop-v1.0.20"
+  "mobileTag": "mobile-v2.0.0",
+  "releaseTag": "mobile-v2.0.0"
 }

@@ -43,3 +43,9 @@ desktop/LeafDesktop/obj/
 desktop/LeafLauncher/bin/
 desktop/LeafLauncher/obj/
 desktop/LeafLauncher/payload.zip
+
+# Android 原生构建中间产物
+android-native/.gradle/
+android-native/build/
+android-native/app/build/
+android-native/local.properties

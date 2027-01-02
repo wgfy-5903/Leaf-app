@@ -8,7 +8,7 @@
 
 把 Leaf.（无 AI、零付费、开源的文青卡片式 Markdown 笔记）从浏览器里请出来，做成能**跑在本地**的原生应用。
 
-- **Android**：轻量 APK（WebView 宿主，离线可用）
+- **Android**：纯原生 Kotlin + Compose 应用（SQLite + 零依赖 Markdown 解析，无 WebView，离线可用）
 - **Windows 桌面**：轻量化 Desktop 应用，**MSIX / UWP 优先**，只做 Windows，Mac / Linux 不管
 - **不是 PWA**：不是套个浏览器快捷方式，是真正的本地可执行程序
 
@@ -23,6 +23,7 @@
 ## 路线图
 
 - [x] Android APK（Capacitor / WebView 宿主，完整源码）
+- [x] Android 端原生化（Kotlin + Compose，首启零跳页）
 - [x] Windows 桌面端可行性调研（MSIX / UWP / WebView2 / Tauri / Electron）
 - [x] Windows 桌面应用落地
 - [x] 轻量打包与发布
@@ -57,7 +58,7 @@
 
 Bring Leaf. (an AI-free, paywall-free, open-source, sentimental card-style Markdown notebook) out of the browser and onto your device as a **real local application**.
 
-- **Android**: lightweight APK (WebView host, fully offline)
+- **Android**: fully native Kotlin + Compose app (SQLite + zero-dependency Markdown parser, no WebView, fully offline)
 - **Windows Desktop**: lightweight Desktop app, **MSIX / UWP first**, Windows only — no Mac / Linux
 - **Not a PWA**: not a browser shortcut, a genuine local executable
 
@@ -76,6 +77,7 @@ One person and one Buddy, built **casually and maintained casually**.
 **Roadmap**
 
 - [x] Android APK (Capacitor / WebView host, full source)
+- [x] Native Android rewrite (Kotlin + Compose, zero splash jump on cold start)
 - [x] Windows desktop feasibility research (MSIX / UWP / WebView2 / Tauri / Electron)
 - [x] Windows desktop app shipped
 - [x] Lightweight packaging and release (MSIX + Portable.zip + PATH-ready launcher.exe)
