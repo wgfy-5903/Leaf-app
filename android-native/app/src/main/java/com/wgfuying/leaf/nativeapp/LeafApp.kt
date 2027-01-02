@@ -48,11 +48,8 @@ fun LeafApp(store: LeafStore, versionName: String) {
 
     fun refresh() { scope.launch { cards = withContext(Dispatchers.IO) { store.all() } } }
 
-    LaunchedEffect(Unit) {
-        val n = withContext(Dispatchers.IO) { store.migrateLegacyIndexedDb(context) }
-        refresh()
-        if (n > 0) toast = "已从旧版迁移 $n 条笔记"
-    }
+    // 启动路径绝不跑 IndexedDB 迁移：旧笔记改由设置里手动迁移，避免冷启动任何额外风险
+    LaunchedEffect(Unit) { refresh() }
     LaunchedEffect(toast) {
         if (toast != null) { Toast.makeText(context, toast, Toast.LENGTH_LONG).show(); toast = null }
     }

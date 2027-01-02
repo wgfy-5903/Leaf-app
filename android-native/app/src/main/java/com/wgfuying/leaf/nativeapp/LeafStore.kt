@@ -101,7 +101,7 @@ class LeafStore(context: Context) : SQLiteOpenHelper(context, "leaf_cards.db", n
     @Synchronized
     fun migrateLegacyIndexedDb(context: Context): Int {
         return try {
-            if (count() > 0 || CrashGuard.hasCrash(context)) return 0
+            if (count() > 0) return 0
             val dir = File(context.filesDir.parentFile, "app_webview/Default/IndexedDB")
             if (!dir.exists()) return 0
             val objPattern = Regex("\\{[^{}]{0,4096}\"content\"[^{}]{0,4096}\\}")

@@ -156,6 +156,15 @@ fun LeafSettings(
             }
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = LeafColors.Line)
+            SettingsRow("从旧版迁移笔记") {
+                scope.launch {
+                    status = "正在扫描旧版笔记…"
+                    val n = withContext(Dispatchers.IO) { store.migrateLegacyIndexedDb(context) }
+                    status = "已迁移 $n 条旧版笔记"
+                    onImported(n)
+                }
+            }
+            SettingsRow("清除崩溃标记") { CrashGuard.clear(context); status = "已清除" }
             SettingsRow("检查更新 Mobile") { doUpdate() }
             SettingsRow("导出崩溃日志") {
                 val text = CrashGuard.read(context)
